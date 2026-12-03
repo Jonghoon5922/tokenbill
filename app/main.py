@@ -95,6 +95,15 @@ class GoogleAuthIn(BaseModel):
     credential: str = Field(min_length=20, max_length=4096)  # Google ID 토큰(JWT)
 
 
+# ── 상태 확인 ───────────────────────────────────────────────
+@app.get("/health", include_in_schema=False)
+def health(db: Session = Depends(get_db)):
+    """모니터링용. DB 에 닿는지만 본다."""
+    from sqlalchemy import text
+    db.execute(text("SELECT 1"))
+    return {"ok": True}
+
+
 # ── 인증 ────────────────────────────────────────────────────
 @app.get("/api/auth/config")
 def auth_config():

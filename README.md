@@ -86,7 +86,7 @@ static/index.html         # 프론트엔드 (로그인 + 대시보드)
 
 ## 배포 — 실제 운영 구성 (EC2 + Docker + GitHub Actions)
 
-현재 운영: AWS EC2(Ubuntu 24.04, `ubuntu@52.79.213.236`)에서 **docker**로 실행.
+현재 운영: AWS EC2(Ubuntu 24.04, 주소는 저장소에 적지 않는다)에서 **docker**로 실행.
 `main`에 푸시하면 GitHub Actions([build.yml](.github/workflows/build.yml))가
 이미지를 빌드해 `ghcr.io/jonghoon5922/tokenbill:latest`로 올린다 — 서버에서 빌드하지 않는다.
 
@@ -117,6 +117,21 @@ curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8000/
 
 주의: `SECRET_KEY`는 한 번 정하면 **바꾸지 말 것** — 이 키로 프로바이더 API 키를
 암호화하므로, 바뀌면 저장된 키를 복호화할 수 없다.
+
+### DB 자동 백업
+
+`docs/backup.sh` 가 컨테이너 안의 SQLite 파일을 일관된 사본으로 떠서 서버의 `~/tokenbill-backups/` 에 날짜별로 두고, 14일이 지난 것을 지운다. 서버에서 한 번만 등록한다.
+
+```bash
+mkdir -p ~/tokenbill-backups
+curl -fsSL https://raw.githubusercontent.com/Jonghoon5922/tokenbill/main/docs/backup.sh -o ~/tokenbill-backup.sh
+chmod +x ~/tokenbill-backup.sh
+( crontab -l 2>/dev/null; echo "30 3 * * * $HOME/tokenbill-backup.sh >> $HOME/tokenbill-backups/backup.log 2>&1" ) | crontab -
+```
+
+복원은 컨테이너를 멈추고 `docker cp <백업 파일> tokenbill:/data/<이름>.db` 후 다시 띄운다. 백업이 같은 서버에 있으므로 서버 자체가 사라지는 경우는 막지 못한다.
+
+상태 확인 주소는 `/health` 다(두 도메인 모두). DB 에 닿으면 `{"ok": true}` 를 준다.
 
 ### 첫 서버 세팅 (참고)
 

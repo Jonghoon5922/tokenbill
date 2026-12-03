@@ -164,6 +164,15 @@ class ResumeIn(BaseModel):
     markdown: str = Field(min_length=10, max_length=200_000)
 
 
+@app.get("/health", include_in_schema=False)
+def health():
+    """모니터링용. DB 에 닿는지만 본다."""
+    from sqlalchemy import text
+    with engine.connect() as conn:
+        conn.execute(text("SELECT 1"))
+    return {"ok": True}
+
+
 @app.get("/api/auth/config")
 def auth_config():
     return {"google_client_id": GOOGLE_CLIENT_ID or None,

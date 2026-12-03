@@ -16,6 +16,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # 이미지를 만들기 전에 앱이 뜨고 /health 가 두 도메인에서 응답하는지 본다
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Smoke test
+        run: |
+          pip install -q -r requirements.txt
+          python docs/smoke.py
+
       # 이미지 이름은 소문자만 허용되므로 저장소 이름을 소문자로 변환
       - name: Set lowercase image name
         run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
