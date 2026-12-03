@@ -103,9 +103,9 @@ docker cp tokenbill:/data /home/ubuntu/tokenbill-data-backup-$(date +%Y%m%d)
 docker pull ghcr.io/jonghoon5922/tokenbill:latest
 
 # 2) 컨테이너 교체 (볼륨·시크릿 유지)
+docker tag $(docker inspect tokenbill --format '{{.Image}}') tokenbill:prev   # 되돌리기용 (멈추기 전에)
 docker stop tokenbill && docker rm tokenbill
 # 환경변수 8개는 서버의 ~/.tokenbill.env (권한 600) 에 있다. -e 로 하나씩 넘기면 구글 로그인·AICV 설정이 빠진다.
-docker tag $(docker inspect tokenbill --format '{{.Image}}') tokenbill:prev   # 되돌리기용
 docker run -d --name tokenbill -p 8000:8000 -v tokenbill-data:/data \
   --env-file ~/.tokenbill.env --restart unless-stopped \
   ghcr.io/jonghoon5922/tokenbill:latest
