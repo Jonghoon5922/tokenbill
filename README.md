@@ -104,13 +104,16 @@ docker pull ghcr.io/jonghoon5922/tokenbill:latest
 
 # 2) 컨테이너 교체 (볼륨·시크릿 유지)
 docker stop tokenbill && docker rm tokenbill
+# 환경변수 8개는 서버의 ~/.tokenbill.env (권한 600) 에 있다. -e 로 하나씩 넘기면 구글 로그인·AICV 설정이 빠진다.
+docker tag $(docker inspect tokenbill --format '{{.Image}}') tokenbill:prev   # 되돌리기용
 docker run -d --name tokenbill -p 8000:8000 -v tokenbill-data:/data \
-  -e SECRET_KEY="$(cat ~/.tokenbill-secret)" --restart unless-stopped \
+  --env-file ~/.tokenbill.env --restart unless-stopped \
   ghcr.io/jonghoon5922/tokenbill:latest
 
 # 3) 확인
 docker logs --tail 30 tokenbill
-curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8000/
+curl -s http://localhost:8000/health
+curl -s -H "Host: aicv.tokenbill.my" http://localhost:8000/health
 ```
 
 롤백: `ghcr.io/jonghoon5922/tokenbill:<커밋 SHA>` 태그로 같은 절차 반복 + 백업 복원.
@@ -120,7 +123,9 @@ curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8000/
 
 ### DB 자동 백업
 
-`docs/backup.sh` 가 컨테이너 안의 SQLite 파일을 일관된 사본으로 떠서 서버의 `~/tokenbill-backups/` 에 날짜별로 두고, 14일이 지난 것을 지운다. 서버에서 한 번만 등록한다.
+운영 서버에는 이미 `~/backup-tokenbill.sh` 가 cron 으로 매일 돌며 두 DB 를 `~/backups/` 에 날짜별로 복사하고 14일분을 남긴다(2026-12-03 확인). 따로 등록할 것은 없다.
+
+새 서버를 세울 때는 `docs/backup.sh` 를 쓴다. 같은 일을 하되 SQLite backup API 로 일관된 사본을 뜬다.
 
 ```bash
 mkdir -p ~/tokenbill-backups
@@ -129,7 +134,7 @@ chmod +x ~/tokenbill-backup.sh
 ( crontab -l 2>/dev/null; echo "30 3 * * * $HOME/tokenbill-backup.sh >> $HOME/tokenbill-backups/backup.log 2>&1" ) | crontab -
 ```
 
-복원은 컨테이너를 멈추고 `docker cp <백업 파일> tokenbill:/data/<이름>.db` 후 다시 띄운다. 백업이 같은 서버에 있으므로 서버 자체가 사라지는 경우는 막지 못한다.
+백업이 같은 서버에 있으므로 서버 자체가 사라지는 경우는 막지 못한다.
 
 상태 확인 주소는 `/health` 다(두 도메인 모두). DB 에 닿으면 `{"ok": true}` 를 준다.
 
